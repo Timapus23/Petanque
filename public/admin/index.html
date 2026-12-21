@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#133F2C">
+  <meta name="robots" content="noindex, nofollow">
+  <title>แอดมิน · เปตองสัมพันธ์</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="appbar">
+    <a class="brand" href="/admin" aria-label="แอดมิน เปตองสัมพันธ์">
+      <span class="brand-mark" id="brand-mark"></span>
+      <span class="brand-text">กรรมการ</span>
+    </a>
+    <div class="admin-user">
+      <span id="conn"></span>
+      <span id="logout-slot"></span>
+    </div>
+  </header>
+
+  <main id="main" class="page" tabindex="-1">
+    <p class="loading">กำลังโหลด…</p>
+  </main>
+
+  <nav class="tabbar" aria-label="เมนูแอดมิน" id="tabbar" hidden></nav>
+  <div id="sheet-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+
+  <dialog class="confirm" id="confirm">
+    <h3 id="confirm-title"></h3>
+    <p id="confirm-text"></p>
+    <div class="row">
+      <button class="btn" type="button" id="confirm-no">ยกเลิก</button>
+      <button class="btn btn-accent" type="button" id="confirm-yes">ยืนยัน</button>
+    </div>
+  </dialog>
+
+  <script src="/js/config.js"></script>
+  <script src="/vendor/supabase.js"></script>
+  <script type="module" src="/js/admin.js"></script>
+</body>
+</html>
