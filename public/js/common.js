@@ -235,13 +235,24 @@ export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
-// สีตัวอักษรบนวงกลมสีทีม (เลือกดำ/ครีมตามความสว่าง)
-export function inkFor(hex) {
-  if (!hex) return '#F6F1E4';
+// สีตัวอักษรบนวงกลมสีทีม: เลือกเขียวเข้มหรือครีม ตัวที่ตัดกับสีทีมมากกว่า (WCAG contrast ratio)
+const INK_DARK = '#10261B';
+const INK_LIGHT = '#F6F1E4';
+function luminance(hex) {
   const n = parseInt(hex.slice(1), 16);
-  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return lum > 140 ? '#10261B' : '#F6F1E4';
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+}
+function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+export function inkFor(hex) {
+  if (!hex) return INK_LIGHT;
+  return contrast(hex, INK_DARK) >= contrast(hex, INK_LIGHT) ? INK_DARK : INK_LIGHT;
 }
 
 // ---------------------------------------------------------------------

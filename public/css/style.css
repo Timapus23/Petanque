@@ -208,7 +208,7 @@ table.standings { width: 100%; border-collapse: collapse; font-variant-numeric: 
 .bk-q { fill: var(--muted); font-size: 14px; }
 .bk-big { font-size: 20px; font-weight: 700; fill: var(--text); }
 .bk-mid { font-size: 17px; font-weight: 600; fill: var(--text); }
-.bk-small { font-size: 15px; font-weight: 700; }
+.bk-small { font-size: 16px; font-weight: 700; }
 .bk-box { fill: rgba(0, 0, 0, 0.18); stroke: var(--line); stroke-width: 1.5; }
 .bk-empty { fill: var(--bg); stroke: rgba(246, 241, 228, 0.45); stroke-width: 2; stroke-dasharray: 4 4; }
 .bk-team { stroke: rgba(0, 0, 0, 0.25); stroke-width: 1.5; }
@@ -218,6 +218,7 @@ table.standings { width: 100%; border-collapse: collapse; font-variant-numeric: 
 .bk-dash { fill: none; stroke: rgba(246, 241, 228, 0.6); stroke-width: 2; stroke-dasharray: 7 6; }
 .bk-final { fill: var(--bg-deep); stroke: var(--accent); stroke-width: 4; }
 .bk-third { fill: var(--bg-deep); stroke: rgba(246, 241, 228, 0.6); stroke-width: 2; stroke-dasharray: 6 5; }
+.bk-third.won { stroke: var(--text); stroke-width: 3; stroke-dasharray: none; }
 .summary-list { margin-top: 14px; }
 .summary-list dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; }
 .summary-list dt { font-family: var(--font-head); font-weight: 600; color: var(--accent); }
