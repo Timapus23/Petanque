@@ -1,0 +1,8 @@
+node_modules/
+public/js/config.js
+public/vendor/
+.env
+.env.*
+!.env.example
+.vercel
+.netlify
