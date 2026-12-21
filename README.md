@@ -210,10 +210,22 @@ SUPABASE_URL=https://xxxx.supabase.co SUPABASE_ANON_KEY=sb_publishable_xxx npm r
 - เขียน `matches`, `rank_overrides`, `settings` ได้เฉพาะผู้ใช้ที่ล็อกอินและมี `user_id` ในตาราง `admins`
   (policy: `exists (select 1 from admins where user_id = auth.uid())`)
 - แอดมินแก้ได้เฉพาะคอลัมน์คะแนน แก้คู่แข่ง/รอบ/แต้มเป้าหมายผ่าน API ไม่ได้
+- ตาราง `settings` แอดมินแก้ได้เฉพาะเวลาเริ่มและนาทีต่อรอบ (ชื่องาน สถานที่ วันที่ แก้ได้ใน Table Editor เท่านั้น)
 - ตาราง `admins`: คนทั่วไปอ่านและแก้ไม่ได้ (แอดมินเห็นรายชื่อแอดมินด้วยกันเพื่อแสดงว่าใครแก้ล่าสุด)
 - ไม่มีใครลบแถวได้ผ่าน API (ไม่มีสิทธิ์ DELETE เลย)
 - CHECK: คะแนน 0–13, ห้ามเสมอ, ต้องกรอกครบทั้งสองฝั่ง
 - `updated_by = auth.uid()` และ `updated_at` ใส่อัตโนมัติด้วย trigger
+- เว็บส่ง header Content-Security-Policy (ใน `vercel.json` / `netlify.toml`) อนุญาตสคริปต์จากเว็บตัวเองเท่านั้น
+  เชื่อมต่อได้เฉพาะ `*.supabase.co` และห้ามฝังหน้าเว็บใน iframe ของเว็บอื่น
+  (ถ้าใช้ Supabase custom domain ต้องเพิ่มโดเมนนั้นใน `connect-src` ด้วย)
+
+### ข้อปฏิบัติสำหรับบัญชีแอดมิน
+
+- ตั้งรหัสผ่านแอดมินยาวอย่างน้อย 12 ตัว และไม่ซ้ำกับบัญชีอื่น (Authentication → Sign In / Providers → Email ตั้ง Minimum password length ได้)
+- **มือถือกรรมการหาย หรือสงสัยว่ารหัสรั่ว:** รัน `delete from public.admins where email = '...';` ใน SQL Editor
+  มีผลทันทีกับทุกคำขอถัดไป แม้เครื่องนั้นยังล็อกอินค้างอยู่ จากนั้นค่อยเปลี่ยนรหัสผ่านหรือลบบัญชีใน Authentication → Users
+- การปิด sign ups (ขั้นที่ 3) เป็นชั้นป้องกันที่สอง ถึงลืมปิด คนที่สมัครเองก็ยังแก้คะแนนไม่ได้ แต่ควรปิดไว้
+- อย่ารัน `npm run check-security` แบบใส่ `ADMIN_EMAIL` ระหว่างแข่งจริง (สคริปต์เขียนค่าเดิมทับนัดที่ 1 ถ้ากรรมการกำลังบันทึกนัดนั้นพร้อมกันอาจทับกัน)
 
 ## โครงสร้างไฟล์
 

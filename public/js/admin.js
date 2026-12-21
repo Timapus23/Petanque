@@ -148,8 +148,9 @@ async function startAdmin(session) {
         ${icon('alert', 'icon-xl')}
         <p>ตรวจสอบสิทธิ์ไม่สำเร็จ</p>
         <p class="muted">${esc(thaiError(error))}</p>
-        <button class="btn btn-accent" type="button" onclick="location.reload()">${icon('refresh')}ลองใหม่</button>
+        <button class="btn btn-accent" type="button" id="retry-check">${icon('refresh')}ลองใหม่</button>
       </section>`;
+    document.getElementById('retry-check').onclick = () => location.reload();
     return;
   }
   if (!data) {

@@ -62,6 +62,10 @@ select pg_temp._try('delete from public.matches where match_no = 1', 'แอด�
 where current_setting('request.jwt.claims', true) <> '';
 select pg_temp._try('update public.matches set slot_a = ''9'' where match_no = 1', 'แอดมินแก้คู่แข่งไม่ได้ (แก้ได้เฉพาะคะแนน)', 0)
 where current_setting('request.jwt.claims', true) <> '';
+select pg_temp._try('update public.settings set event_name = ''x''', 'แอดมินแก้ชื่องานไม่ได้ (แก้ได้เฉพาะเวลา)', 0)
+where current_setting('request.jwt.claims', true) <> '';
+select pg_temp._try('update public.settings set minutes_per_round = minutes_per_round', 'แอดมินแก้นาทีต่อรอบได้', 1)
+where current_setting('request.jwt.claims', true) <> '';
 reset role;
 
 select no, check_name, result, detail from _results order by no;

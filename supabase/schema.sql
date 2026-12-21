@@ -497,8 +497,8 @@ grant select on table public.admins to authenticated;
 
 -- แอดมินแก้ได้เฉพาะคอลัมน์คะแนน (คู่แข่ง/รอบ/แต้มเป้าหมาย แก้ผ่าน API ไม่ได้)
 grant update (score_a, score_b) on table public.matches to authenticated;
-grant update (event_name, organizer, venue, event_date, start_time, minutes_per_round)
-  on table public.settings to authenticated;
+-- แอดมินแก้ได้เฉพาะเวลาเริ่มและนาทีต่อรอบ (ชื่องาน/สถานที่/วันที่ แก้ใน Table Editor เท่านั้น)
+grant update (start_time, minutes_per_round) on table public.settings to authenticated;
 grant insert (group_code, team_no, manual_rank),
       update (group_code, team_no, manual_rank)
   on table public.rank_overrides to authenticated;
