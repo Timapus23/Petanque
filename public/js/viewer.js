@@ -329,7 +329,7 @@ function bracket(s) {
   const bronzeTeam = bronze ? s.teams.get(bronze) : null;
 
   const finalInner = champTeam
-    ? `<text x="190" y="563" class="bk-big" fill="${inkFor(champTeam.color)}">${teamName(champTeam.team_no)}</text>`
+    ? `<text x="190" y="563" class="bk-big" style="fill:${inkFor(champTeam.color)}">${teamName(champTeam.team_no)}</text>`
     : final?.team_a && final?.team_b
       ? `<text x="190" y="563" class="bk-mid">${final.team_a} พบ ${final.team_b}</text>`
       : `<text x="190" y="563" class="bk-mid">รอผล</text>`;
@@ -338,15 +338,15 @@ function bracket(s) {
   out.push(`
     <path d="M150 450 V458 L174 484" class="bk-line bk-gold"/>
     <path d="M230 450 V458 L206 484" class="bk-line bk-gold"/>
-    <circle cx="190" cy="535" r="54" class="bk-final" ${champTeam ? `fill="${champTeam.color}"` : ''}/>
+    <circle cx="190" cy="535" r="54" class="bk-final" ${champTeam ? `style="fill:${champTeam.color}"` : ''}/>
     <g transform="translate(173 496) scale(1.45)" fill="none" stroke="${trophyColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${iconPaths('trophy')}</g>
     ${finalInner}
     <text x="190" y="612" class="bk-label">ชิงชนะเลิศ · 13 แต้ม</text>
 
     <path d="M60 450 V680 H156" class="bk-dash"/>
     <path d="M320 450 V680 H224" class="bk-dash"/>
-    <circle cx="190" cy="680" r="33" class="bk-third" ${bronzeTeam ? `fill="${bronzeTeam.color}"` : ''}/>
-    <text x="190" y="681" class="${bronzeTeam ? 'bk-small' : 'bk-q'}" ${bronzeTeam ? `fill="${inkFor(bronzeTeam.color)}"` : ''}>${bronzeTeam ? teamName(bronzeTeam.team_no) : 'รอผล'}</text>
+    <circle cx="190" cy="680" r="33" class="bk-third${bronzeTeam ? ' won' : ''}" ${bronzeTeam ? `style="fill:${bronzeTeam.color}"` : ''}/>
+    <text x="190" y="681" class="${bronzeTeam ? 'bk-small' : 'bk-q'}" ${bronzeTeam ? `style="fill:${inkFor(bronzeTeam.color)}"` : ''}>${bronzeTeam ? teamName(bronzeTeam.team_no) : 'รอผล'}</text>
     <text x="190" y="734" class="bk-cap">ชิงอันดับ 3</text>`);
 
   const svg = `
