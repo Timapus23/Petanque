@@ -37,8 +37,14 @@ function render() {
   }
   document.title = `${route.title} · เปตองสัมพันธ์`;
   if (!state || !state.settings) return;
+  if (route.id === 'schedule' && document.getElementById('team-search') && updateSchedule()) {
+    const upd = main.querySelector('.updated');
+    if (upd) upd.outerHTML = footer(state);
+    return;
+  }
   const view = { home, schedule, standings, bracket, teams: teamsPage, results }[route.id];
   main.innerHTML = view(state) + footer(state);
+  if (route.id === 'schedule') syncSearchUi();
 }
 
 function footer(s) {
@@ -117,6 +123,7 @@ function home(s) {
 
   return `
     ${hero(s)}
+    <a class="card search-cta" href="#schedule">${icon('search')}<span>ค้นหานัดของทีมคุณ</span>${icon('chevron')}</a>
     ${live}
     <section class="block">
       <h2 class="section-title">ผลล่าสุด</h2>
@@ -128,27 +135,178 @@ function home(s) {
 // ตารางแข่ง
 // ---------------------------------------------------------------------
 
-function schedule(s) {
-  const rounds = [...new Set(s.matches.map((m) => m.round_no))].sort((a, b) => a - b);
-  const done = s.matches.filter((m) => m.status === 'done').length;
-  return `
-    <h1 class="page-title">ตารางแข่ง</h1>
-    <p class="page-lead">ทั้งหมด ${s.matches.length} นัด · มีผลแล้ว ${done} นัด · เกมละ 11 แต้ม (ชิงชนะเลิศ 13 แต้ม)</p>
-    ${rounds
-      .map((r) => {
-        const ms = s.matches.filter((m) => m.round_no === r);
-        return `
+function roundSections(s, ms, compact = false) {
+  const rounds = [...new Set(ms.map((m) => m.round_no))].sort((a, b) => a - b);
+  return rounds
+    .map((r) => {
+      const inRound = ms.filter((m) => m.round_no === r);
+      return `
         <section class="block">
           <h2 class="section-title">
-            <span class="round-time">${fmtTime(ms[0].scheduled_time)}</span>
+            <span class="round-time">${fmtTime(inRound[0].scheduled_time)}</span>
             <span>รอบ ${r}</span>
             <span class="section-sub">${roundTitle(r)}</span>
           </h2>
-          <div class="match-list">${ms.map((m) => matchCard(m, s.teams)).join('')}</div>
+          <div class="match-list">${inRound.map((m) => matchCard(m, s.teams, { compact })).join('')}</div>
         </section>`;
-      })
-      .join('')}`;
+    })
+    .join('');
 }
+
+// ค้นหาทีม: จำคำค้นไว้ในเครื่อง เปิดครั้งหน้าก็เห็นทีมตัวเองทันที
+const SEARCH_KEY = 'petanque.teamSearch';
+let teamQuery = '';
+try {
+  teamQuery = localStorage.getItem(SEARCH_KEY) || '';
+} catch {
+  /* โหมดส่วนตัวบางเบราว์เซอร์ */
+}
+
+const normName = (x) => String(x ?? '').toLowerCase().replace(/[\s.]+/g, '');
+
+function findTeams(s, q) {
+  const nq = normName(q).replace(/^ทีม/, '').replace(/^ครู/, '');
+  if (!nq) return [];
+  const all = [...s.teams.values()].sort((a, b) => a.team_no - b.team_no);
+  if (/^\d+$/.test(nq)) return all.filter((t) => String(t.team_no) === nq);
+  return all.filter((t) => [t.member1, t.member2, t.member3].some((m) => normName(m).includes(nq)));
+}
+
+function teamProgress(s, t) {
+  const row = (stage) => s.standings.find((r) => r.stage === stage && r.team_no === t.team_no);
+  const fin = s.finals.find((f) => f.team_no === t.team_no);
+  if (fin) return { text: `จบการแข่งขัน · ${PLACE_LABELS[fin.place]}`, done: true };
+  const g2 = row('group2');
+  if (g2) {
+    if (g2.group_complete && g2.resolved) {
+      if (g2.place === 1) return { text: `ที่ 1 สาย ${g2.group_code} · เข้าชิงชนะเลิศ` };
+      if (g2.place === 2) return { text: `ที่ 2 สาย ${g2.group_code} · ชิงอันดับ 3` };
+      return { text: `จบการแข่งขัน · ที่ ${g2.place} สาย ${g2.group_code} (รอบสอง)`, done: true };
+    }
+    if (g2.tie_unresolved) return { text: `สาย ${g2.group_code} คะแนนเท่ากัน รอกรรมการตัดสิน` };
+    return { text: `ผ่านเข้ารอบสอง สาย ${g2.group_code} · ชนะ ${g2.wins} แพ้ ${g2.losses}` };
+  }
+  const g1 = row('group1');
+  if (!g1) return { text: `สาย ${t.group_code}` };
+  if (g1.tie_unresolved) return { text: `สาย ${g1.group_code} คะแนนเท่ากัน รอกรรมการตัดสิน` };
+  if (g1.group_complete && g1.resolved && g1.place > 2) {
+    return { text: `จบการแข่งขัน · ที่ ${g1.place} สาย ${g1.group_code}`, done: true };
+  }
+  return {
+    text: `รอบแรก สาย ${g1.group_code} · ชนะ ${g1.wins} แพ้ ${g1.losses}`,
+    note: 'ถ้าได้ที่ 1 หรือ 2 ของสาย นัดรอบสองจะขึ้นที่นี่ให้อัตโนมัติ',
+  };
+}
+
+function scheduleBody(s) {
+  const done = s.matches.filter((m) => m.status === 'done').length;
+  const q = teamQuery.trim();
+  if (!q) {
+    return `
+      <p class="page-lead">ทั้งหมด ${s.matches.length} นัด · มีผลแล้ว ${done} นัด · เกมละ 11 แต้ม (ชิงชนะเลิศ 13 แต้ม)</p>
+      ${roundSections(s, s.matches)}`;
+  }
+  const found = findTeams(s, q);
+  if (!found.length) {
+    return `<p class="empty">ไม่พบทีมที่ตรงกับ "${esc(q)}"<br>ลองพิมพ์ชื่อเล่น เช่น เอ็ม หรือเลขทีม 1–9</p>`;
+  }
+  const ids = new Set(found.map((t) => t.team_no));
+  const ms = s.matches
+    .filter((m) => ids.has(m.team_a) || ids.has(m.team_b))
+    .sort((a, b) => a.match_no - b.match_no);
+  const cards = found
+    .map((t) => {
+      const p = teamProgress(s, t);
+      const next = ms.find((m) => m.status !== 'done' && (m.team_a === t.team_no || m.team_b === t.team_no));
+      return `
+        <article class="card my-team">
+          ${teamDot(t, 'lg')}
+          <div class="my-team-body">
+            <h2>${teamName(t.team_no)} <span class="section-sub">สาย ${t.group_code}</span></h2>
+            <p class="members-line">${membersHtml(t)}</p>
+            <p class="my-status${p.done ? '' : ' live'}">${esc(p.text)}</p>
+            ${next ? `<p class="my-next">${icon('clock')}<span>นัดถัดไป: นัด ${next.match_no} · ${fmtTime(next.scheduled_time)}</span></p>` : ''}
+            ${p.note && !next ? `<p class="card-note">${p.note}</p>` : ''}
+          </div>
+        </article>`;
+    })
+    .join('');
+  const many = found.length > 1 ? `<p class="page-lead">พบ ${found.length} ทีมที่มีชื่อ "${esc(q)}" · แตะเลขทีมด้านบนเพื่อดูทีมเดียว</p>` : '';
+  return `
+    ${many}
+    <div class="my-teams">${cards}</div>
+    ${ms.length ? roundSections(s, ms) : '<p class="empty">ยังไม่มีนัดแข่ง</p>'}
+    ${found.some((t) => teamProgress(s, t).note) && ms.every((m) => m.stage === 'group1')
+      ? '<p class="card-note center">ถ้าผ่านเข้ารอบ นัดรอบสองและรอบชิงจะขึ้นที่นี่ให้อัตโนมัติ</p>'
+      : ''}`;
+}
+
+function schedule(s) {
+  const teams = [...s.teams.values()].sort((a, b) => a.team_no - b.team_no);
+  return `
+    <h1 class="page-title">ตารางแข่ง</h1>
+    <div class="team-search" role="search">
+      <label for="team-search" class="search-label">ค้นหานัดของทีมคุณ</label>
+      <div class="search-field">
+        ${icon('search')}
+        <input id="team-search" class="input" type="search" placeholder="พิมพ์ชื่อครู หรือเลขทีม"
+          value="${esc(teamQuery)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <button type="button" class="search-clear" aria-label="ล้างคำค้น"${teamQuery ? '' : ' hidden'}>${icon('x')}</button>
+      </div>
+      <div class="team-chips" role="group" aria-label="เลือกทีม">
+        ${teams.map((t) => `<button type="button" class="team-chip" data-team="${t.team_no}" aria-label="ทีม ${t.team_no}" aria-pressed="false">${teamDot(t, 'sm')}</button>`).join('')}
+      </div>
+    </div>
+    <div id="schedule-body">${scheduleBody(s)}</div>`;
+}
+
+function syncSearchUi() {
+  const exact = /^\d$/.test(teamQuery.trim()) ? teamQuery.trim() : '';
+  for (const b of main.querySelectorAll('.team-chip')) b.setAttribute('aria-pressed', String(b.dataset.team === exact));
+  const clear = main.querySelector('.search-clear');
+  if (clear) clear.hidden = !teamQuery;
+}
+
+function updateSchedule() {
+  const body = document.getElementById('schedule-body');
+  if (!body || !state) return false;
+  body.innerHTML = scheduleBody(state);
+  syncSearchUi();
+  return true;
+}
+
+function setTeamQuery(v, { syncInput = false } = {}) {
+  teamQuery = v;
+  try {
+    if (v.trim()) localStorage.setItem(SEARCH_KEY, v);
+    else localStorage.removeItem(SEARCH_KEY);
+  } catch {
+    /* ignore */
+  }
+  const input = document.getElementById('team-search');
+  if (syncInput && input) input.value = v;
+  updateSchedule();
+}
+
+main.addEventListener('input', (e) => {
+  if (e.target.id === 'team-search') setTeamQuery(e.target.value);
+});
+main.addEventListener('keydown', (e) => {
+  // กด "ค้นหา" บนคีย์บอร์ดมือถือ: ปิดคีย์บอร์ดให้เห็นผล
+  if (e.target.id === 'team-search' && e.key === 'Enter') e.target.blur();
+});
+main.addEventListener('click', (e) => {
+  const chip = e.target.closest('.team-chip');
+  if (chip) {
+    const no = chip.dataset.team;
+    setTeamQuery(teamQuery.trim() === no ? '' : no, { syncInput: true });
+    return;
+  }
+  if (e.target.closest('.search-clear')) {
+    setTeamQuery('', { syncInput: true });
+    document.getElementById('team-search')?.focus();
+  }
+});
 
 // ---------------------------------------------------------------------
 // ตารางคะแนน
