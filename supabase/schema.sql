@@ -2,7 +2,7 @@
 --  เปตองสัมพันธ์ — โรงเรียนบรรหารแจ่มใสวิทยา 3
 --  วางทั้งไฟล์ใน Supabase > SQL Editor แล้วกด Run ครั้งเดียว
 --
---  ไฟล์นี้สร้าง: ตาราง, ข้อมูลทีม 9 ทีม, นัดทั้ง 17 นัด, ฟังก์ชัน/วิว
+--  ไฟล์นี้สร้าง: ตาราง, ข้อมูลทีม 9 ทีม, นัดทั้ง 14 นัด, ฟังก์ชัน/วิว
 --  คำนวณอันดับและการเลื่อนรอบ, สิทธิ์ (RLS) และเปิด Realtime
 --
 --  รันซ้ำได้: จะไม่ลบคะแนนที่บันทึกไว้แล้ว (ข้อมูลทีมและคู่แข่งจะถูกอัปเดต
@@ -38,8 +38,8 @@ create table if not exists public.teams (
   color      text    not null check (color ~ '^#[0-9A-Fa-f]{6}$')
 );
 
--- นัดแข่งทั้ง 17 นัด
---   stage: group1 = รอบแรก (สาย A/B/C), group2 = รอบสอง (สาย X/Y),
+-- นัดแข่งทั้ง 14 นัด
+--   stage: group1 = รอบแรก (สาย A/B/C), group2 = รอบสอง (จับสลาก จัดอันดับรวมในสาย X),
 --          final = ชิงชนะเลิศ, third = ชิงอันดับ 3
 --   slot_a / slot_b: รอบแรกเป็นเลขทีม ('1'..'9')
 --                    รอบถัดไปเป็นรหัสช่อง เช่น 'A1' = ที่ 1 สาย A, 'X2' = ที่ 2 สาย X
@@ -49,8 +49,8 @@ create table if not exists public.matches (
   round_no      integer not null check (round_no between 1 and 7),
   stage         text    not null check (stage in ('group1', 'group2', 'final', 'third')),
   group_code    text    check (group_code in ('A', 'B', 'C', 'X', 'Y')),
-  slot_a        text    not null check (slot_a ~ '^([1-9]|[ABCXY][1-3])$'),
-  slot_b        text    not null check (slot_b ~ '^([1-9]|[ABCXY][1-3])$'),
+  slot_a        text    not null check (slot_a ~ '^([1-9]|[ABCXY][1-6])$'),
+  slot_b        text    not null check (slot_b ~ '^([1-9]|[ABCXY][1-6])$'),
   target_points integer not null default 11 check (target_points in (11, 13)),
   score_a       integer,
   score_b       integer,
@@ -64,16 +64,24 @@ create table if not exists public.matches (
   constraint matches_slots_differ   check (slot_a <> slot_b)
 );
 
+-- ฐานข้อมูลที่สร้างจากรูปแบบเดิม (X/Y พบกันหมด 17 นัด): ขยายช่องเป็น X1..X6
+alter table public.matches drop constraint if exists matches_slot_a_check;
+alter table public.matches drop constraint if exists matches_slot_b_check;
+alter table public.matches add constraint matches_slot_a_check check (slot_a ~ '^([1-9]|[ABCXY][1-6])$');
+alter table public.matches add constraint matches_slot_b_check check (slot_b ~ '^([1-9]|[ABCXY][1-6])$');
+
 -- อันดับที่กรรมการกำหนดเอง (ใช้เฉพาะเมื่อคะแนนเท่ากันทุกเกณฑ์)
 -- ถ้าต้องการยกเลิก ให้ตั้ง manual_rank = null (ลบแถวผ่าน API ไม่ได้)
 create table if not exists public.rank_overrides (
   group_code  text    not null check (group_code in ('A', 'B', 'C', 'X', 'Y')),
   team_no     integer not null references public.teams (team_no),
-  manual_rank integer check (manual_rank between 1 and 3),
+  manual_rank integer check (manual_rank between 1 and 6),
   updated_at  timestamptz not null default now(),
   updated_by  uuid,
   primary key (group_code, team_no)
 );
+alter table public.rank_overrides drop constraint if exists rank_overrides_manual_rank_check;
+alter table public.rank_overrides add constraint rank_overrides_manual_rank_check check (manual_rank between 1 and 6);
 
 -- รายชื่อแอดมิน (กรรมการ) ที่กรอกคะแนนได้
 create table if not exists public.admins (
@@ -107,6 +115,10 @@ on conflict (team_no) do update set
   member3    = excluded.member3,
   color      = excluded.color;
 
+-- รูปแบบเดิมมี 17 นัด: ลบนัดรอบสอง/รอบชิงเดิมที่ยังไม่มีผล เพื่อใส่รูปแบบใหม่
+delete from public.matches where match_no >= 10 and score_a is null
+  and (match_no > 14 or (stage = 'group2' and slot_a !~ '^[0-9]$') or (stage in ('final', 'third') and round_no <> 5));
+
 insert into public.matches (match_no, round_no, stage, group_code, slot_a, slot_b, target_points) values
   -- รอบแรก: พบกันหมดในสาย
   ( 1, 1, 'group1', 'A', '1',  '2',  11),
@@ -118,16 +130,14 @@ insert into public.matches (match_no, round_no, stage, group_code, slot_a, slot_
   ( 7, 3, 'group1', 'A', '1',  '3',  11),
   ( 8, 3, 'group1', 'B', '4',  '6',  11),
   ( 9, 3, 'group1', 'C', '7',  '9',  11),
-  -- รอบสอง: สาย X = A1, C1, B2 / สาย Y = B1, A2, C2
-  (10, 4, 'group2', 'X', 'A1', 'B2', 11),
-  (11, 4, 'group2', 'Y', 'B1', 'C2', 11),
-  (12, 5, 'group2', 'X', 'C1', 'B2', 11),
-  (13, 5, 'group2', 'Y', 'A2', 'C2', 11),
-  (14, 6, 'group2', 'X', 'A1', 'C1', 11),
-  (15, 6, 'group2', 'Y', 'B1', 'A2', 11),
-  -- รอบชิง (แข่งพร้อมกัน)
-  (16, 7, 'final',  null, 'X1', 'Y1', 13),
-  (17, 7, 'third',  null, 'X2', 'Y2', 11)
+  -- รอบสอง (จับสลากวันแข่ง): ที่ 1-2 ของทุกสาย 6 ทีม แข่งคนละ 1 นัด
+  -- จัดอันดับรวม 1-6 ใน "สาย X" ตาม ชนะ > ผลต่างแต้ม > แต้มได้
+  (10, 4, 'group2', 'X', '2',  '7',  11),
+  (11, 4, 'group2', 'X', '3',  '6',  11),
+  (12, 4, 'group2', 'X', '8',  '5',  11),
+  -- รอบชิง (แข่งพร้อมกัน): ที่ 1-2 ชิงชนะเลิศ, ที่ 3-4 ชิงอันดับ 3
+  (13, 5, 'final',  null, 'X1', 'X2', 13),
+  (14, 5, 'third',  null, 'X3', 'X4', 11)
 on conflict (match_no) do update set
   round_no      = excluded.round_no,
   stage         = excluded.stage,
@@ -251,11 +261,11 @@ as $$
   from ranked r
 $$;
 
--- ตารางคะแนนทุกสาย (A/B/C รอบแรก และ X/Y รอบสอง)
+-- ตารางคะแนนทุกสาย (A/B/C รอบแรก และ X = อันดับรวมรอบสอง)
 --   place          ลำดับในสาย (1..3)
 --   rank_display   อันดับที่ใช้แสดง (ถ้าเท่ากันรอกรรมการ จะได้เลขเดียวกัน)
 --   resolved       true = อันดับนี้ยืนยันแล้ว ใช้เลื่อนรอบได้
---   qualified      true = ผ่านเข้ารอบถัดไป (ที่ 1-2 ของสาย)
+--   qualified      true = ผ่านเข้ารอบถัดไป (รอบแรก: ที่ 1-2 ของสาย / รอบสอง: ที่ 1-4)
 create or replace view public.standings_view
 with (security_invoker = true) as
 with s1 as (
@@ -291,7 +301,7 @@ select a.stage,
        a.tie_unresolved,
        a.group_complete,
        a.resolved,
-       (a.resolved and a.place <= 2) as qualified
+       (a.resolved and a.place <= case when a.stage = 'group1' then 2 else 4 end) as qualified
 from all_rows a
 order by a.stage, a.group_code, a.place;
 

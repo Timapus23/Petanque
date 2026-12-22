@@ -37,7 +37,7 @@ select pg_temp._try('update public.settings set start_time = ''08:00''', 'anon �
 select pg_temp._try('insert into public.rank_overrides values (''A'', 1, 1)', 'anon กำหนดอันดับ', 0);
 select pg_temp._try('insert into public.admins (user_id) values (gen_random_uuid())', 'anon เพิ่มแอดมิน', 0);
 select pg_temp._try('select * from public.admins', 'anon อ่านตาราง admins', 0);
-select pg_temp._try('select * from public.matches_view', 'anon อ่านตารางแข่ง', 17);
+select pg_temp._try('select * from public.matches_view', 'anon อ่านตารางแข่ง', 14);
 reset role;
 
 -- 2) ผู้ใช้ที่ล็อกอินแต่ไม่ใช่แอดมิน (uuid สุ่ม ไม่อยู่ในตาราง admins)

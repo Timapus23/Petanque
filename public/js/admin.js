@@ -235,12 +235,12 @@ function scoresView(s) {
 
   main.innerHTML = `
     <h1 class="page-title">กรอกคะแนน</h1>
-    <p class="page-lead">มีผลแล้ว ${done}/17 นัด · พร้อมกรอก ${ready} นัด · แตะที่นัดเพื่อกรอกหรือแก้ผล</p>
+    <p class="page-lead">มีผลแล้ว ${done}/${s.matches.length} นัด · พร้อมกรอก ${ready} นัด · แตะที่นัดเพื่อกรอกหรือแก้ผล</p>
     <div class="quick" role="group" aria-label="ตัวกรอง">
       <button type="button" data-filter="todo" ${ui.filter === 'todo' ? 'class="active" aria-pressed="true"' : 'aria-pressed="false"'}>ยังไม่มีผล</button>
-      <button type="button" data-filter="all" ${ui.filter === 'all' ? 'class="active" aria-pressed="true"' : 'aria-pressed="false"'}>ทั้งหมด 17 นัด</button>
+      <button type="button" data-filter="all" ${ui.filter === 'all' ? 'class="active" aria-pressed="true"' : 'aria-pressed="false"'}>ทั้งหมด ${s.matches.length} นัด</button>
     </div>
-    ${rounds.length ? '' : `<p class="empty">กรอกผลครบทุกนัดแล้ว · ดูหรือแก้ได้ที่ "ทั้งหมด 17 นัด"</p>`}
+    ${rounds.length ? '' : `<p class="empty">กรอกผลครบทุกนัดแล้ว · ดูหรือแก้ได้ที่ "ทั้งหมด ${s.matches.length} นัด"</p>`}
     ${rounds
       .map((r) => {
         const ms = list.filter((m) => m.round_no === r);
@@ -496,7 +496,7 @@ function tieSets(rows) {
 }
 
 function tiesView(s) {
-  const groups = ['A', 'B', 'C', 'X', 'Y'];
+  const groups = ['A', 'B', 'C', 'X'];
   const cards = [];
 
   for (const g of groups) {
@@ -514,7 +514,7 @@ function tiesView(s) {
       const key = `${g}-${set.map((r) => r.team_no).join('-')}`;
       cards.push(`
         <section class="card tie-card" data-group="${g}" data-key="${key}">
-          <header class="card-head"><h3>สาย ${g}</h3>
+          <header class="card-head"><h3>${g === 'X' ? 'อันดับรวมรอบสอง' : `สาย ${g}`}</h3>
             ${unresolved ? '<span class="chip chip-wait">รอกรรมการตัดสิน</span>' : '<span class="chip chip-done">ตัดสินแล้ว</span>'}</header>
           <p class="muted">${set.length} ทีมคะแนนเท่ากันทุกเกณฑ์ (ชนะ ${set[0].wins} · ผลต่าง ${set[0].point_diff} · แต้มได้ ${set[0].points_for}) แย่งอันดับ ${lo}–${hi}</p>
           <div class="h2h">
@@ -654,7 +654,8 @@ function settingsView(s) {
     const mins = Number(document.getElementById('minutes').value) || 30;
     const [h, m] = t.split(':').map(Number);
     const rows = [];
-    for (let r = 1; r <= 7; r++) {
+    const lastRound = Math.max(5, ...ui.store.state.matches.map((x) => x.round_no));
+    for (let r = 1; r <= lastRound; r++) {
       const total = h * 60 + m + (r - 1) * mins;
       const hh = Math.floor(total / 60) % 24;
       const mm = String(total % 60).padStart(2, '0');

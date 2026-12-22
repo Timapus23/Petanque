@@ -205,6 +205,7 @@ export function membersHtml(team) {
 
 export function slotLabel(slot) {
   if (/^\d+$/.test(slot)) return teamName(slot);
+  if (slot[0] === 'X') return `ที่ ${slot[1]} รอบสอง`;
   return `ที่ ${slot[1]} สาย ${slot[0]}`;
 }
 
@@ -213,7 +214,7 @@ export function stageLabel(m) {
     case 'group1':
       return `รอบแรก · สาย ${m.group_code}`;
     case 'group2':
-      return `รอบสอง · สาย ${m.group_code}`;
+      return 'รอบสอง · จับสลาก';
     case 'final':
       return 'ชิงชนะเลิศ';
     case 'third':
@@ -225,7 +226,7 @@ export function stageLabel(m) {
 
 export function roundTitle(roundNo) {
   if (roundNo <= 3) return `รอบแรก · นัดชุดที่ ${roundNo}`;
-  if (roundNo <= 6) return `รอบสอง · นัดชุดที่ ${roundNo - 3}`;
+  if (roundNo === 4) return 'รอบสอง · จับสลาก';
   return 'รอบชิง';
 }
 
