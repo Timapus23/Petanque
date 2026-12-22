@@ -121,7 +121,8 @@ function logoutButton() {
 async function logout() {
   const ok = await confirmBox('ออกจากระบบ', 'ต้องการออกจากระบบบนเครื่องนี้หรือไม่', 'ออกจากระบบ');
   if (!ok) return;
-  await sb.auth.signOut();
+  // scope 'local': ออกเฉพาะเครื่องนี้ ค่าเริ่มต้นของ supabase-js ('global') จะเตะทุกเครื่องที่ใช้บัญชีเดียวกันออกด้วย
+  await sb.auth.signOut({ scope: 'local' });
   location.reload();
 }
 
