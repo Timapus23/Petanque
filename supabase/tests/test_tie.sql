@@ -18,7 +18,7 @@ update public.matches set score_a =  5, score_b = 11 where match_no = 7;  -- 3 �
 select group_code, team_no, wins, points_for, points_against, place, rank_display, tie_unresolved
 from public.standings_view where group_code = 'A';
 
--- ขั้นที่ 2: นัดรอบสองที่ต้องใช้ทีมจากสาย A ต้องกรอกไม่ได้ (ต้องได้ PASS)
+-- ขั้นที่ 2: นัดที่ยังไม่รู้ทีม (นัด 14 ชิงอันดับ 3) ต้องกรอกไม่ได้ (ต้องได้ PASS)
 do $$
 begin
   begin

@@ -179,12 +179,15 @@ function teamProgress(s, t) {
   const g2 = row('group2');
   if (g2) {
     if (g2.group_complete && g2.resolved) {
-      if (g2.place === 1) return { text: `ที่ 1 สาย ${g2.group_code} · เข้าชิงชนะเลิศ` };
-      if (g2.place === 2) return { text: `ที่ 2 สาย ${g2.group_code} · ชิงอันดับ 3` };
-      return { text: `จบการแข่งขัน · ที่ ${g2.place} สาย ${g2.group_code} (รอบสอง)`, done: true };
+      if (g2.place <= 2) return { text: `ที่ ${g2.place} รอบสอง · เข้าชิงชนะเลิศ` };
+      if (g2.place <= 4) return { text: `ที่ ${g2.place} รอบสอง · ชิงอันดับ 3` };
+      return { text: `จบการแข่งขัน · ที่ ${g2.place} รอบสอง`, done: true };
     }
-    if (g2.tie_unresolved) return { text: `สาย ${g2.group_code} คะแนนเท่ากัน รอกรรมการตัดสิน` };
-    return { text: `ผ่านเข้ารอบสอง สาย ${g2.group_code} · ชนะ ${g2.wins} แพ้ ${g2.losses}` };
+    if (g2.tie_unresolved) return { text: 'รอบสอง คะแนนเท่ากัน รอกรรมการตัดสิน' };
+    return {
+      text: g2.played ? `รอบสอง · ${g2.wins ? 'ชนะ' : 'แพ้'} · รอผลนัดอื่น` : 'ผ่านเข้ารอบสอง (จับสลาก)',
+      note: 'ที่ 1–2 รวมรอบสองชิงชนะเลิศ ที่ 3–4 ชิงอันดับ 3',
+    };
   }
   const g1 = row('group1');
   if (!g1) return { text: `สาย ${t.group_code}` };
@@ -194,7 +197,7 @@ function teamProgress(s, t) {
   }
   return {
     text: `รอบแรก สาย ${g1.group_code} · ชนะ ${g1.wins} แพ้ ${g1.losses}`,
-    note: 'ถ้าได้ที่ 1 หรือ 2 ของสาย นัดรอบสองจะขึ้นที่นี่ให้อัตโนมัติ',
+    note: 'ถ้าได้ที่ 1 หรือ 2 ของสาย จะเข้ารอบสอง (จับสลาก)',
   };
 }
 
@@ -313,11 +316,10 @@ main.addEventListener('click', (e) => {
 // ---------------------------------------------------------------------
 
 const GROUP_NOTES = {
-  A: 'ที่ 1 ไปสาย X · ที่ 2 ไปสาย Y',
-  B: 'ที่ 1 ไปสาย Y · ที่ 2 ไปสาย X',
-  C: 'ที่ 1 ไปสาย X · ที่ 2 ไปสาย Y',
-  X: 'ที่ 1 เข้าชิงชนะเลิศ · ที่ 2 ชิงอันดับ 3',
-  Y: 'ที่ 1 เข้าชิงชนะเลิศ · ที่ 2 ชิงอันดับ 3',
+  A: 'ที่ 1 และที่ 2 ผ่านเข้ารอบสอง (จับสลาก)',
+  B: 'ที่ 1 และที่ 2 ผ่านเข้ารอบสอง (จับสลาก)',
+  C: 'ที่ 1 และที่ 2 ผ่านเข้ารอบสอง (จับสลาก)',
+  X: 'ที่ 1–2 ชิงชนะเลิศ · ที่ 3–4 ชิงอันดับ 3',
 };
 
 function signed(n) {
@@ -340,7 +342,7 @@ function groupTable(s, code) {
   return `
     <section class="card group-card" id="group-${code}">
       <header class="card-head">
-        <h3>สาย ${code}</h3>
+        <h3>${code === 'X' ? 'อันดับรวมรอบสอง' : `สาย ${code}`}</h3>
         ${chip}
       </header>
       ${unresolved ? `<div class="banner banner-warn" role="alert">${icon('alert')}<span>คะแนนเท่ากัน รอกรรมการตัดสิน</span></div>` : ''}
@@ -395,8 +397,8 @@ function standings(s) {
       <div class="group-grid">${['A', 'B', 'C'].map((g) => groupTable(s, g)).join('')}</div>
     </section>
     <section class="block">
-      <h2 class="section-title">รอบสอง</h2>
-      <div class="group-grid">${['X', 'Y'].map((g) => groupTable(s, g)).join('')}</div>
+      <h2 class="section-title">รอบสอง <span class="section-sub">จับสลาก ทีมละ 1 นัด จัดอันดับรวม 6 ทีม</span></h2>
+      <div class="group-grid">${groupTable(s, 'X')}</div>
     </section>`;
 }
 
@@ -447,38 +449,40 @@ function bracket(s) {
       <text x="${g.x + 28}" y="176" class="bk-cap">ที่ 2</text>`);
   }
 
-  // กลาง: สาย X/Y
-  const mid = [
-    { code: 'X', x: 105, slots: ['A1', 'C1', 'B2'] },
-    { code: 'Y', x: 275, slots: ['B1', 'A2', 'C2'] },
-  ];
+  // กลาง: รอบสอง จับสลาก 3 คู่
+  const teamSlot = new Map();
+  for (const [slot, tn] of slotTeam) if (/^[ABC]/.test(slot)) teamSlot.set(tn, slot);
+  const pairs = s.matches.filter((m) => m.stage === 'group2').sort((a, b) => a.match_no - b.match_no);
+  const pairX = [66, 190, 314];
   const curves = [];
-  const midGroups = [];
-  for (const g of mid) {
-    g.slots.forEach((slot, i) => {
-      const px = g.x - 38 + i * 38;
-      const sx = qx[slot];
-      const tn = slotTeam.get(slot);
-      curves.push(`<path d="M${sx} 186 C${sx} 232 ${px} 228 ${px} 274" class="bk-curve" stroke="${lineColor(tn)}"/>`);
+  const pairBoxes = [];
+  pairs.forEach((m, i) => {
+    const x = pairX[i];
+    const done = m.status === 'done';
+    [[m.team_a, x - 26], [m.team_b, x + 26]].forEach(([tn, px]) => {
+      const sx = qx[teamSlot.get(tn)];
+      if (sx != null) curves.push(`<path d="M${sx} 186 C${sx} 226 ${px} 222 ${px} 262" class="bk-curve" stroke="${lineColor(tn)}"/>`);
     });
-    midGroups.push(`
-      <text x="${g.x}" y="340" class="bk-label">สาย ${g.code}</text>
-      <rect x="${g.x - 61}" y="274" width="122" height="46" rx="23" class="bk-box"/>
-      ${g.slots.map((slot, i) => circle(g.x - 38 + i * 38, 297, 17, slotTeam.get(slot))).join('')}`);
-  }
-  out.push(curves.join(''), midGroups.join(''));
+    const dim = (tn) => (done && m.winner_team !== tn ? ' opacity="0.35"' : '');
+    pairBoxes.push(`
+      <rect x="${x - 52}" y="262" width="104" height="46" rx="23" class="bk-box"/>
+      <g${dim(m.team_a)}>${circle(x - 26, 285, 18, m.team_a)}</g>
+      <g${dim(m.team_b)}>${circle(x + 26, 285, 18, m.team_b)}</g>
+      <text x="${x}" y="330" class="bk-cap">${done ? `${m.score_a} – ${m.score_b}` : `นัด ${m.match_no}`}</text>
+      <path d="M${x} 342 V356" class="bk-line"/>`);
+  });
+  out.push(curves.join(''), pairBoxes.join(''));
 
-  // แถวที่ 4: ที่ 1/2 ของสาย X/Y
-  const x1 = slotTeam.get('X1'), x2 = slotTeam.get('X2'), y1 = slotTeam.get('Y1'), y2 = slotTeam.get('Y2');
+  // แถวที่ 4: อันดับรวมรอบสอง ที่ 1-4
+  const x1 = slotTeam.get('X1'), x2 = slotTeam.get('X2'), x3 = slotTeam.get('X3'), x4 = slotTeam.get('X4');
   out.push(`
-    <path d="M105 354 V366 M60 381 V366 H150 V381" class="bk-line"/>
-    <path d="M275 354 V366 M230 381 V366 H320 V381" class="bk-line"/>
-    ${circle(60, 400, 19, x2)} ${circle(150, 400, 19, x1)}
-    ${circle(230, 400, 19, y1)} ${circle(320, 400, 19, y2)}
-    <text x="60" y="436" class="bk-cap">ที่ 2 X</text>
-    <text x="150" y="436" class="bk-cap">ที่ 1 X</text>
-    <text x="230" y="436" class="bk-cap">ที่ 1 Y</text>
-    <text x="320" y="436" class="bk-cap">ที่ 2 Y</text>`);
+    <path d="M60 356 H320 M60 356 V381 M150 356 V381 M230 356 V381 M320 356 V381" class="bk-line"/>
+    ${circle(60, 400, 19, x3)} ${circle(150, 400, 19, x1)}
+    ${circle(230, 400, 19, x2)} ${circle(320, 400, 19, x4)}
+    <text x="60" y="436" class="bk-cap">ที่ 3</text>
+    <text x="150" y="436" class="bk-cap">ที่ 1</text>
+    <text x="230" y="436" class="bk-cap">ที่ 2</text>
+    <text x="320" y="436" class="bk-cap">ที่ 4</text>`);
 
   // ล่าง: ชิงชนะเลิศ + ชิงอันดับ 3
   const champ = final?.status === 'done' ? final.winner_team : null;
@@ -508,12 +512,13 @@ function bracket(s) {
     <text x="190" y="734" class="bk-cap">ชิงอันดับ 3</text>`);
 
   const svg = `
-    <svg class="bracket" viewBox="0 0 380 750" role="img" aria-label="ผังการแข่งขัน จากรอบแรก สาย A B C ไปรอบสอง สาย X Y และรอบชิง">
+    <svg class="bracket" viewBox="0 0 380 750" role="img" aria-label="ผังการแข่งขัน จากรอบแรก สาย A B C ไปรอบสอง จับสลาก 3 คู่ และรอบชิง">
       ${out.join('')}
     </svg>`;
 
   const listSlots = (slots) =>
     slots.map((sl) => (slotTeam.get(sl) ? teamName(slotTeam.get(sl)) : `รอ ${slotLabel(sl)}`)).join(', ');
+  const pairMatches = s.matches.filter((m) => m.stage === 'group2').sort((a, b) => a.match_no - b.match_no);
   const vs = (m) =>
     m.status === 'done'
       ? `${teamName(m.team_a)} ${m.score_a} – ${m.score_b} ${teamName(m.team_b)}`
@@ -525,8 +530,10 @@ function bracket(s) {
     <div class="card bracket-card">${svg}</div>
     <section class="card summary-list">
       <dl>
-        <dt>สาย X</dt><dd>${listSlots(['A1', 'C1', 'B2'])}</dd>
-        <dt>สาย Y</dt><dd>${listSlots(['B1', 'A2', 'C2'])}</dd>
+        <dt>รอบสอง (จับสลาก)</dt><dd>${pairMatches.map(vs).join('<br>')}</dd>
+        <dt>อันดับรวมรอบสอง</dt><dd>${['X1', 'X2', 'X3', 'X4'].some((sl) => slotTeam.get(sl))
+          ? ['X1', 'X2', 'X3', 'X4'].map((sl, i) => `ที่ ${i + 1} ${slotTeam.get(sl) ? teamName(slotTeam.get(sl)) : 'รอตัดสิน'}`).join('<br>')
+          : 'รอผลรอบสองครบ 3 นัด'}</dd>
         <dt>ชิงชนะเลิศ</dt><dd>${final ? vs(final) : ''}</dd>
         <dt>ชิงอันดับ 3</dt><dd>${third ? vs(third) : ''}</dd>
       </dl>

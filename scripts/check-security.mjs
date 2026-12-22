@@ -101,7 +101,7 @@ async function attackAs(label, token) {
 
 try {
   const read = await rest('GET', 'matches_view?select=match_no');
-  record('ผู้ชม: อ่านตารางแข่ง', read.ok && read.data.length === 17, `HTTP ${read.status}, ${read.data?.length ?? 0} นัด`);
+  record('ผู้ชม: อ่านตารางแข่ง', read.ok && read.data.length === 14, `HTTP ${read.status}, ${read.data?.length ?? 0} นัด`);
 
   await attackAs('ไม่ได้ล็อกอิน (anon key)', null);
 
